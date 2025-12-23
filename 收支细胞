@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>收支细胞 - 日常收支记录</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        body {
+            background-color: #f5f5f5;
+            min-height: 100vh;
+            color: #333;
+            padding-bottom: 80px;
+        }
+        /* 顶部淡蓝色头部（原#1677ff改为淡蓝#69b1ff） */
+        .header {
+            background-color: #69b1ff; /* 核心修改：主色调改为淡蓝 */
+            color: #fff;
+            padding: 1.2rem 1rem;
+            position: relative;
+        }
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        .time {
+            font-size: 1.1rem;
+            font-weight: 500;
+        }
+        .status-bar {
+            display: flex;
+            gap: 0.5rem;
+        }
+        .header-title {
+            text-align: center;
+            font-size: 1.5rem;
+            font-weight: bold;
+            margin-bottom: 1rem;
+        }
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            padding: 0 1rem;
+        }
+        .stat-item {
+            text-align: center;
+        }
+        .stat-label {
+            font-size: 0.85rem;
+            margin-bottom: 0.3rem;
+            opacity: 0.8;
+        }
+        .stat-value {
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+        .month-select {
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+            font-weight: 500;
+        }
+        /* 预算进度条 */
+        .budget-wrap {
+            background-color: rgba(255,255,255,0.2);
+            border-radius: 12px;
+            padding: 0.8rem;
+            margin-top: 1rem;
+        }
+        .budget-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+        }
+        .budget-bar {
+            height: 8px;
+            background-color: rgba(255,255,255,0.3);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .budget-progress {
+            height: 100%;
+            background-color: #fff;
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+        .budget-warning {
+            color: #ffd100;
+            font-size: 0.8rem;
+            margin-top: 0.5rem;
+            display: none;
+        }
+        .budget-warning.show {
+            display: block;
+        }
+        /* 功能导航栏 - 扩展为6项 */
+        .func-nav {
+            background-color: #fff;
+            display: flex;
+            justify-content: space-around;
+            padding: 0.8rem 0;
+            border-bottom: 1px solid #eee;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        .func-nav::-webkit-scrollbar {
+            display: none;
+        }
+        .func-item {
+            text-align: center;
+            min-width: 60px;
+            margin: 0 5px;
+        }
+        .func-icon {
+            font-size: 1.2rem;
+            margin-bottom: 0.3rem;
+            color: #69b1ff; /* 核心修改：功能图标改为淡蓝 */
+        }
+        .func-text {
+            font-size: 0.7rem;
+            color: #69b1ff; /* 核心修改：功能文字改为淡蓝 */
+            white-space: nowrap;
+        }
+        /* 收支切换栏 */
+        .tab-nav {
+            display: flex;
+            background-color: #fff;
+            margin: 0.8rem;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .tab-item {
+            flex: 1;
+            text-align: center;
+            padding: 0.8rem;
+            font-weight: 500;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+        }
+        .tab-item.active {
+            color: #69b1ff; /* 核心修改：选中标签文字改为淡蓝 */
+            border-bottom: 2px solid #69b1ff; /* 核心修改：选中标签边框改为淡蓝 */
+        }
+        /* 记账列表区域 */
+        .record-list {
+            background-color: #fff;
+            margin: 0 0.8rem;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .date-group {
+            padding: 1rem;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .date-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.8rem;
+            font-size: 0.9rem;
+        }
+        .date-text {
+            font-weight: 500;
+        }
+        .date-total {
+            font-weight: 500;
+        }
+        .expense-total {
+            color: #ff4d4f;
+        }
+        .income-total {
+            color: #52c41a;
+        }
+        .record-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.8rem 0;
+            border-bottom: 1px solid #f8f8f8;
+        }
+        .record-item:last-child {
+            border-bottom: none;
+        }
+        .record-left {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+        }
+        .record-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .record-category {
+            font-size: 0.95rem;
+            font-weight: 400;
+        }
+        .record-amount {
+            font-size: 1rem;
+            font-weight: 500;
+        }
+        .expense-amount {
+            color: #ff4d4f;
+        }
+        .income-amount {
+            color: #52c41a;
+        }
+        .record-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+        .edit-btn, .delete-btn {
+            padding: 0.3rem 0.6rem;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            color: #fff;
+        }
+        .edit-btn {
+            background-color: #fa8c16;
+        }
+        .delete-btn {
+            background-color: #ff4d4f;
+        }
+        /* 底部导航 */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background-color: #fff;
+            display: flex;
+            justify-content: space-around;
+            padding: 0.6rem 0;
+            border-top: 1px solid #eee;
+            z-index: 10;
+        }
+        .nav-item {
+            text-align: center;
+        }
+        .nav-icon {
+            font-size: 1.2rem;
+            margin-bottom: 0.2rem;
+            color: #69b1ff; /* 核心修改：底部图标改为淡蓝 */
+        }
+        .nav-text {
+            font-size: 0.7rem;
+            color: #69b1ff; /* 核心修改：底部文字改为淡蓝 */
+        }
+        /* 记账按钮 */
+        .add-btn {
+            position: fixed;
+            bottom: 3.5rem;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background-color: #69b1ff; /* 核心修改：加号按钮改为淡蓝 */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 20;
+            border: none;
+            cursor: pointer;
+        }
+        .add-btn i {
+            font-size: 1.5rem;
+            color: #fff;
+        }
+        /* 通用弹窗样式 */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0,0,0,0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+        .modal-content {
+            background-color: #fff;
+            width: 90%;
+            max-width: 400px;
+            border-radius: 12px;
+            padding: 1.5rem;
+        }
+        .modal-title {
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin-bottom: 1rem;
+            text-align: center;
+            color: #69b1ff; /* 核心修改：弹窗标题改为淡蓝 */
+        }
+        /* 收支类型切换 */
+        .type-switch {
+            display: flex;
+            margin-bottom: 1rem;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .switch-item {
+            flex: 1;
+            text-align: center;
+            padding: 0.6rem;
+            cursor: pointer;
+        }
+        .switch-item.active {
+            background-color: #69b1ff; /* 核心修改：切换选中背景改为淡蓝 */
+            color: #fff;
+        }
+        .form-group {
+            margin-bottom: 1rem;
+        }
+        .form-group label {
+            display: block;
+            font-size: 0.9rem;
+            margin-bottom: 0.3rem;
+        }
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 0.8rem;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+        .modal-btns {
+            display: flex;
+            gap: 0.8rem;
+            margin-top: 1.5rem;
+        }
+        .modal-btn {
+            flex: 1;
+            padding: 0.8rem;
+            border-radius: 8px;
+            border: none;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+        .cancel-btn {
+            background-color: #f5f5f5;
+            color: #666;
+        }
+        .confirm-btn {
+            background-color: #69b1ff; /* 核心修改：确认按钮背景改为淡蓝 */
+            color: #fff;
+            font-weight: 500;
+        }
+        /* 图表弹窗 */
+        #chartModal .modal-content {
+            max-width: 450px;
+            padding: 1.5rem;
+        }
+        .chart-container {
+            width: 100%;
+            height: 300px;
+            margin: 1rem 0;
+        }
+        .chart-tab {
+            display: flex;
+            margin-bottom: 1rem;
+            border-bottom: 1px solid #eee;
+        }
+        .chart-tab-item {
+            padding: 0.5rem 1rem;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+        }
+        .chart-tab-item.active {
+            border-bottom: 2px solid #69b1ff; /* 核心修改：图表标签选中边框改为淡蓝 */
+            color: #69b1ff; /* 核心修改：图表标签选中文字改为淡蓝 */
+        }
+        /* 银行产品弹窗 */
+        #bankProductModal .modal-content {
+            max-width: 380px;
+        }
+        .product-list {
+            margin: 1rem 0;
+        }
+        .product-item {
+            padding: 0.8rem;
+            border: 1px solid #eee;
+            border-radius: 8px;
+            margin-bottom: 0.8rem;
+        }
+        .product-name {
+            font-weight: 500;
+            color: #69b1ff; /* 核心修改：产品名称改为淡蓝 */
+            margin-bottom: 0.3rem;
+        }
+        .product-rate {
+            color: #ff4d4f;
+            font-weight: 500;
+        }
+        .product-desc {
+            font-size: 0.85rem;
+            color: #666;
+            margin-top: 0.3rem;
+        }
+        /* 空数据提示 */
+        .empty-tip {
+            text-align: center;
+            padding: 2rem;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+    <!-- 顶部淡蓝色头部 -->
+    <div class="header">
+        <div class="header-top">
+            <div class="time">07:22</div>
+            <div class="status-bar">
+                <i class="fas fa-signal"></i>
+                <i class="fas fa-wifi"></i>
+                <i class="fas fa-battery-full"></i>
+            </div>
+        </div>
+        <div class="header-title">收支细胞</div>
+        <div class="stats">
+            <div class="stat-item month-select">
+                <span>2025年12月</span>
+                <i class="fas fa-chevron-down"></i>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">收入</div>
+                <div class="stat-value" id="incomeTotal">25.35</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">支出</div>
+                <div class="stat-value" id="expenseTotal">1520.72</div>
+            </div>
+        </div>
+        <!-- 预算进度条 -->
+        <div class="budget-wrap" onclick="openBudgetModal()">
+            <div class="budget-header">
+                <span>月度预算</span>
+                <span id="budgetInfo">¥1520.72 / ¥2000.00</span>
+            </div>
+            <div class="budget-bar">
+                <div class="budget-progress" id="budgetProgress" style="width: 76%"></div>
+            </div>
+            <div class="budget-warning" id="budgetWarning">⚠️ 预算已使用76%，请注意节制</div>
+        </div>
+    </div>
+
+    <!-- 功能导航栏 - 新增银行产品 -->
+    <div class="func-nav">
+        <div class="func-item">
+            <div class="func-icon"><i class="fas fa-file-invoice"></i></div>
+            <div class="func-text">账单</div>
+        </div>
+        <div class="func-item" onclick="openBudgetModal()">
+            <div class="func-icon"><i class="fas fa-shield-alt"></i></div>
+            <div class="func-text">预算</div>
+        </div>
+        <div class="func-item">
+            <div class="func-icon"><i class="fas fa-wallet"></i></div>
+            <div class="func-text">资产管家</div>
+        </div>
+        <div class="func-item" onclick="openFinanceModal()">
+            <div class="func-icon"><i class="fas fa-lightbulb"></i></div>
+            <div class="func-text">理财建议</div>
+        </div>
+        <div class="func-item" onclick="openBankProductModal()">
+            <div class="func-icon"><i class="fas fa-university"></i></div>
+            <div class="func-text">银行产品</div>
+        </div>
+        <div class="func-item" onclick="openChartModal()">
+            <div class="func-icon"><i class="fas fa-chart-pie"></i></div>
+            <div class="func-text">图表分析</div>
+        </div>
+    </div>
+
+    <!-- 收支切换栏 -->
+    <div class="tab-nav">
+        <div class="tab-item active" onclick="switchTab('expense')">支出</div>
+        <div class="tab-item" onclick="switchTab('income')">收入</div>
+    </div>
+
+    <!-- 收支列表 -->
+    <div class="record-list" id="recordList">
+        <!-- 数据由JS动态生成 -->
+    </div>
+
+    <!-- 底部导航 -->
+    <div class="bottom-nav">
+        <div class="nav-item">
+            <div class="nav-icon"><i class="fas fa-list"></i></div>
+            <div class="nav-text">明细</div>
+        </div>
+        <div class="nav-item" onclick="openChartModal()">
+            <div class="nav-icon"><i class="fas fa-chart-pie"></i></div>
+            <div class="nav-text">图表</div>
+        </div>
+        <div class="nav-item"></div> <!-- 空项用于中间加号按钮 -->
+        <div class="nav-item">
+            <div class="nav-icon"><i class="fas fa-compass"></i></div>
+            <div class="nav-text">发现</div>
+        </div>
+        <div class="nav-item">
+            <div class="nav-icon"><i class="fas fa-user"></i></div>
+            <div class="nav-text">我的</div>
+        </div>
+    </div>
+
+    <!-- 记账加号按钮 -->
+    <button class="add-btn" onclick="openModal()">
+        <i class="fas fa-plus"></i>
+    </button>
+
+    <!-- 记账弹窗 -->
+    <div class="modal" id="addModal">
+        <div class="modal-content">
+            <div class="modal-title" id="modalTitle">添加记录</div>
+            
+            <!-- 收支类型切换 -->
+            <div class="type-switch">
+                <div class="switch-item active" id="expenseSwitch" onclick="switchRecordType('expense')">支出</div>
+                <div class="switch-item" id="incomeSwitch" onclick="switchRecordType('income')">收入</div>
+            </div>
+
+            <div class="form-group">
+                <label for="itemName">项目名称</label>
+                <input type="text" id="itemName" placeholder="输入项目名称">
+            </div>
+            <div class="form-group">
+                <label for="itemAmount">金额（元）</label>
+                <input type="number" id="itemAmount" step="0.01" placeholder="输入金额">
+            </div>
+            <div class="form-group">
+                <label for="itemDate">日期</label>
+                <input type="date" id="itemDate">
+            </div>
+            <div class="form-group">
+                <label for="itemCategory">分类</label>
+                <select id="itemCategory">
+                    <option value="餐饮">餐饮</option>
+                    <option value="购物">购物</option>
+                    <option value="交通">交通</option>
+                    <option value="娱乐">娱乐</option>
+                    <option value="住房">住房</option>
+                    <option value="其他支出">其他支出</option>
+                </select>
+            </div>
+            <input type="hidden" id="editRecordId">
+            <div class="modal-btns">
+                <button class="modal-btn cancel-btn" onclick="closeModal()">取消</button>
+                <button class="modal-btn confirm-btn" onclick="saveRecord()">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 预算设置弹窗 -->
+    <div class="modal" id="budgetModal">
+        <div class="modal-content">
+            <div class="modal-title">设置月度预算</div>
+            <div class="form-group">
+                <label for="monthlyBudget">预算金额（元）</label>
+                <input type="number" id="monthlyBudget" step="0.01" placeholder="输入本月预算">
+            </div>
+            <div class="modal-btns">
+                <button class="modal-btn cancel-btn" onclick="closeBudgetModal()">取消</button>
+                <button class="modal-btn confirm-btn" onclick="saveBudget()">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 理财建议弹窗 -->
+    <div class="modal" id="financeModal">
+        <div class="modal-content">
+            <div class="modal-title">理财小建议</div>
+            <div class="finance-tips">
+                <p>1.  50/30/20 法则：50%收入用于必要开支，30%用于非必要消费，20%存入储蓄或投资。</p>
+                <p>2.  减少冲动消费，购物前可等待24小时再决定，避免买非必需品。</p>
+                <p>3.  定期复盘收支，找出可优化的消费项，比如减少外卖频次。</p>
+                <p>4.  建立应急储备金，建议为3-6个月的生活费，应对突发情况。</p>
+            </div>
+            <button class="modal-btn confirm-btn" onclick="closeFinanceModal()">我知道了</button>
+        </div>
+    </div>
+
+    <!-- 银行产品弹窗 -->
+    <div class="modal" id="bankProductModal">
+        <div class="modal-content">
+            <div class="modal-title">推荐银行产品</div>
+            <div class="product-list">
+                <div class="product-item">
+                    <div class="product-name">活期宝（灵活存取）</div>
+                    <div class="product-rate">七日年化 2.15%</div>
+                    <div class="product-desc">随存随取，无手续费，适合日常备用金存放</div>
+                </div>
+                <div class="product-item">
+                    <div class="product-name">定期存款（3个月）</div>
+                    <div class="product-rate">年利率 1.85%</div>
+                    <div class="product-desc">保本保息，起存金额500元，适合短期闲置资金</div>
+                </div>
+                <div class="product-item">
+                    <div class="product-name">稳健型理财（6个月）</div>
+                    <div class="product-rate">预期年化 3.20%</div>
+                    <div class="product-desc">中低风险，起投金额1000元，适合稳健型投资者</div>
+                </div>
+            </div>
+            <button class="modal-btn confirm-btn" onclick="closeBankProductModal()">我知道了</button>
+        </div>
+    </div>
+
+    <!-- 图表分析弹窗 -->
+    <div class="modal" id="chartModal">
+        <div class="modal-content">
+            <div class="modal-title">收支图表分析</div>
+            <div class="chart-tab">
+                <div class="chart-tab-item active" onclick="renderChart('expense')">支出分析</div>
+                <div class="chart-tab-item" onclick="renderChart('income')">收入分析</div>
+            </div>
+            <div class="chart-container">
+                <canvas id="expenseIncomeChart"></canvas>
+            </div>
+            <button class="modal-btn confirm-btn" onclick="closeChartModal()">我知道了</button>
+        </div>
+    </div>
+
+    <script>
+        // 初始化日期为今天
+        document.getElementById('itemDate').value = new Date().toISOString().split('T')[0];
+        
+        // 全局变量
+        let currentTab = 'expense';
+        let currentRecordType = 'expense';
+        let editId = null;
+        let monthlyBudget = parseFloat(localStorage.getItem('monthlyBudget')) || 2000;
+        let expenses = JSON.parse(localStorage.getItem('cellExpenses')) || [
+            { id: 1, date: '2025-12-16', category: '交通', amount: 602, item: '打车' },
+            { id: 2, date: '2025-12-12', category: '餐饮', amount: 4, item: '早餐' },
+            { id: 3, date: '2025-12-12', category: '餐饮', amount: 15, item: '午餐' },
+            { id: 4, date: '2025-12-12', category: '购物', amount: 45.63, item: '日用品' },
+            { id: 5, date: '2025-12-11', category: '娱乐', amount: 30, item: '电影' },
+            { id: 6, date: '2025-12-11', category: '餐饮', amount: 10.7, item: '晚餐' },
+            { id: 7, date: '2025-12-11', category: '娱乐', amount: 30, item: '奶茶' },
+            { id: 8, date: '2025-12-11', category: '餐饮', amount: 15, item: '小吃' }
+        ];
+        let incomes = JSON.parse(localStorage.getItem('cellIncomes')) || [
+            { id: 101, date: '2025-12-10', category: '其他收入', amount: 25.35, item: '购物返利' },
+            { id: 102, date: '2025-12-05', category: '工资', amount: 5000, item: '12月工资' }
+        ];
+        let chartInstance = null;
+
+        // 页面加载
+        window.onload = function() {
+            renderRecords();
+            calculateTotals();
+            updateBudgetUI();
+            renderChart('expense');
+        };
+
+        // 切换收支标签
+        function switchTab(tabType) {
+            currentTab = tabType;
+            document.querySelectorAll('.tab-item').forEach(item => item.classList.remove('active'));
+            document.querySelector(`.tab-item[onclick="switchTab('${tabType}')"]`).classList.add('active');
+            renderRecords();
+        }
+
+        // 切换记录类型
+        function switchRecordType(type) {
+            currentRecordType = type;
+            document.getElementById('expenseSwitch').classList.toggle('active', type === 'expense');
+            document.getElementById('incomeSwitch').classList.toggle('active', type === 'income');
+            
+            const categorySelect = document.getElementById('itemCategory');
+            categorySelect.innerHTML = '';
+            if (type === 'expense') {
+                const expCategories = ['餐饮', '购物', '交通', '娱乐', '住房', '其他支出'];
+                expCategories.forEach(cat => {
+                    const option = document.createElement('option');
+                    option.value = cat;
+                    option.textContent = cat;
+                    categorySelect.appendChild(option);
+                });
+            } else {
+                const incCategories = ['工资', '奖金', '投资', '其他收入'];
+                incCategories.forEach(cat => {
+                    const option = document.createElement('option');
+                    option.value = cat;
+                    option.textContent = cat;
+                    categorySelect.appendChild(option);
+                });
+            }
+        }
+
+        // 渲染收支列表
+        function renderRecords() {
+            const recordList = document.getElementById('recordList');
+            recordList.innerHTML = '';
+            const data = currentTab === 'expense' ? expenses : incomes;
+
+            if (data.length === 0) {
+                recordList.innerHTML = '<div class="empty-tip">暂无相关记录</div>';
+                return;
+            }
+
+            const groupedByDate = {};
+            data.forEach(record => {
+                if (!groupedByDate[record.date]) groupedByDate[record.date] = [];
+                groupedByDate[record.date].push(record);
+            });
+
+            Object.keys(groupedByDate).sort((a, b) => new Date(b) - new Date(a)).forEach(date => {
+                const items = groupedByDate[date];
+                const dateTotal = items.reduce((sum, item) => sum + item.amount, 0);
+                const dateObj = new Date(date);
+                const weekDays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+                const dateText = `${dateObj.getMonth() + 1}月${dateObj.getDate()}日 ${weekDays[dateObj.getDay()]}`;
+
+                const dateGroup = document.createElement('div');
+                dateGroup.className = 'date-group';
+                dateGroup.innerHTML = `
+                    <div class="date-header">
+                        <div class="date-text">${dateText}</div>
+                        <div class="date-total ${currentTab === 'expense' ? 'expense-total' : 'income-total'}">
+                            ${currentTab === 'expense' ? '支出' : '收入'}：${dateTotal.toFixed(2)}
+                        </div>
+                    </div>
+                `;
+
+                items.forEach(item => {
+                    const recordItem = document.createElement('div');
+                    recordItem.className = 'record-item';
+                    
+                    const iconMap = {
+                        '餐饮': 'fas fa-utensils', '购物': 'fas fa-shopping-bag', '交通': 'fas fa-car',
+                        '娱乐': 'fas fa-gamepad', '住房': 'fas fa-home', '其他支出': 'fas fa-ellipsis-h',
+                        '工资': 'fas fa-money-bill-wave', '奖金': 'fas fa-gift', '投资': 'fas fa-chart-line',
+                        '其他收入': 'fas fa-coins'
+                    };
+                    const iconClassMap = {
+                        '餐饮': 'icon-catering', '购物': 'icon-shopping', '交通': 'icon-transport',
+                        '娱乐': 'icon-entertainment', '住房': 'icon-housing', '其他支出': 'icon-other-exp',
+                        '工资': 'icon-salary', '奖金': 'icon-bonus', '投资': 'icon-invest',
+                        '其他收入': 'icon-other-inc'
+                    };
+
+                    recordItem.innerHTML = `
+                        <div class="record-left">
+                            <div class="record-icon ${iconClassMap[item.category]}">
+                                <i class="${iconMap[item.category]}"></i>
+                            </div>
+                            <div class="record-category">${item.category}</div>
+                        </div>
+                        <div class="record-amount ${currentTab === 'expense' ? 'expense-amount' : 'income-amount'}">
+                            ${currentTab === 'expense' ? '-' : '+'}${item.amount.toFixed(2)}
+                        </div>
+                        <div class="record-actions">
+                            <button class="edit-btn" onclick="editRecord(${item.id})">编辑</button>
+                            <button class="delete-btn" onclick="deleteRecord(${item.id})">删除</button>
+                        </div>
+                    `;
+                    dateGroup.appendChild(recordItem);
+                });
+                recordList.appendChild(dateGroup);
+            });
+        }
+
+        // 计算收支总计
+        function calculateTotals() {
+            const totalExpense = expenses.reduce((sum, item) => sum + item.amount, 0);
+            const totalIncome = incomes.reduce((sum, item) => sum + item.amount, 0);
+            document.getElementById('expenseTotal').textContent = totalExpense.toFixed(2);
+            document.getElementById('incomeTotal').textContent = totalIncome.toFixed(2);
+            updateBudgetUI();
+        }
+
+        // 更新预算UI
+        function updateBudgetUI() {
+            const totalExpense = expenses.reduce((sum, item) => sum + item.amount, 0);
+            const percent = Math.round((totalExpense / monthlyBudget) * 100);
+            document.getElementById('budgetProgress').style.width = `${percent}%`;
+            document.getElementById('budgetInfo').textContent = `¥${totalExpense.toFixed(2)} / ¥${monthlyBudget.toFixed(2)}`;
+            if (percent >= 70) {
+                document.getElementById('budgetWarning').classList.add('show');
+                document.getElementById('budgetWarning').textContent = `⚠️ 预算已使用${percent}%，请注意节制`;
+            } else {
+                document.getElementById('budgetWarning').classList.remove('show');
+            }
+        }
+
+        // 渲染图表
+        function renderChart(type) {
+            document.querySelectorAll('.chart-tab-item').forEach(item => item.classList.remove('active'));
+            document.querySelector(`.chart-tab-item[onclick="renderChart('${type}')"]`).classList.add('active');
+            
+            const ctx = document.getElementById('expenseIncomeChart').getContext('2d');
+            const data = type === 'expense' ? expenses : incomes;
+            
+            // 分类汇总
+            const categorySum = {};
+            data.forEach(item => {
+                if (!categorySum[item.category]) categorySum[item.category] = 0;
+                categorySum[item.category] += item.amount;
+            });
+
+            const labels = Object.keys(categorySum);
+            const values = Object.values(categorySum);
+            const bgColors = [
+                '#ff4d4f', '#fa8c16', '#69b1ff', '#52c41a', '#722ed1', '#f5222d' // 图表配色同步加入淡蓝
+            ];
+
+            // 销毁旧图表
+            if (chartInstance) chartInstance.destroy();
+
+            // 创建新图表
+            chartInstance = new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: type === 'expense' ? '支出金额' : '收入金额',
+                        data: values,
+                        backgroundColor: bgColors.slice(0, labels.length),
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                font: {
+                                    size: 12
+                                }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const value = context.raw;
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const percentage = Math.round((value / total) * 100);
+                                    return `${context.label}: ¥${value.toFixed(2)} (${percentage}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 弹窗相关函数
+        function openModal() {
+            editId = null;
+            document.getElementById('modalTitle').textContent = '添加记录';
+            document.getElementById('addModal').style.display = 'flex';
+            switchRecordType('expense');
+            document.getElementById('itemName').value = '';
+            document.getElementById('itemAmount').value = '';
+            document.getElementById('itemDate').value = new Date().toISOString().split('T')[0];
+        }
+        function closeModal() { document.getElementById('addModal').style.display = 'none'; }
+        function openBudgetModal() {
+            document.getElementById('monthlyBudget').value = monthlyBudget;
+            document.getElementById('budgetModal').style.display = 'flex';
+        }
+        function closeBudgetModal() { document.getElementById('budgetModal').style.display = 'none'; }
+        function saveBudget() {
+            const budget = parseFloat(document.getElementById('monthlyBudget').value);
+            if (isNaN(budget) || budget <= 0) {
+                alert('请输入有效的预算金额');
+                return;
+            }
+            monthlyBudget = budget;
+            localStorage.setItem('monthlyBudget', budget);
+            updateBudgetUI();
+            closeBudgetModal();
+        }
+        function openFinanceModal() { document.getElementById('financeModal').style.display = 'flex'; }
+        function closeFinanceModal() { document.getElementById('financeModal').style.display = 'none'; }
+        function openBankProductModal() { document.getElementById('bankProductModal').style.display = 'flex'; }
+        function closeBankProductModal() { document.getElementById('bankProductModal').style.display = 'none'; }
+        function openChartModal() { document.getElementById('chartModal').style.display = 'flex'; }
+        function closeChartModal() { document.getElementById('chartModal').style.display = 'none'; }
+
+        // 编辑记录
+        function editRecord(id) {
+            const data = currentTab === 'expense' ? expenses : incomes;
+            const record = data.find(item => item.id === id);
+            if (!record) return;
+
+            editId = id;
+            currentRecordType = currentTab;
+            document.getElementById('modalTitle').textContent = '编辑记录';
+            document.getElementById('itemName').value = record.item;
+            document.getElementById('itemAmount').value = record.amount;
+            document.getElementById('itemDate').value = record.date;
+            switchRecordType(currentRecordType);
+            document.getElementById('itemCategory').value = record.category;
+            document.getElementById('addModal').style.display = 'flex';
+        }
+
+        // 删除记录
+        function deleteRecord(id) {
+            if (!confirm('确定要删除这条记录吗？')) return;
+            if (currentTab === 'expense') {
+                expenses = expenses.filter(item => item.id !== id);
+                localStorage.setItem('cellExpenses', JSON.stringify(expenses));
+            } else {
+                incomes = incomes.filter(item => item.id !== id);
+                localStorage.setItem('cellIncomes', JSON.stringify(incomes));
+            }
+            renderRecords();
+            calculateTotals();
+        }
+
+        // 保存记录
+        function saveRecord() {
+            const name = document.getElementById('itemName').value;
+            const amount = parseFloat(document.getElementById('itemAmount').value);
+            const date = document.getElementById('itemDate').value;
+            const category = document.getElementById('itemCategory').value;
+
+            if (!name || isNaN(amount) || amount <= 0 || !date || !category) {
+                alert('请填写完整且有效的信息');
+                return;
+            }
+
+            if (editId) {
+                const data = currentRecordType === 'expense' ? expenses : incomes;
+                const index = data.findIndex(item => item.id === editId);
+                if (index !== -1) {
+                    data[index] = { ...data[index], item: name, amount, date, category };
+                    if (currentRecordType === 'expense') {
+                        localStorage.setItem('cellExpenses', JSON.stringify(expenses));
+                    } else {
+                        localStorage.setItem('cellIncomes', JSON.stringify(incomes));
+                    }
+                }
+            } else {
+                const record = { id: Date.now(), date, category, amount, item: name };
+                if (currentRecordType === 'expense') {
+                    expenses.push(record);
+                    localStorage.setItem('cellExpenses', JSON.stringify(expenses));
+                } else {
+                    incomes.push(record);
+                    localStorage.setItem('cellIncomes', JSON.stringify(incomes));
+                }
+            }
+            renderRecords();
+            calculateTotals();
+            closeModal();
+        }
+    </script>
+</body>
+</html>
